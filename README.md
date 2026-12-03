@@ -10,6 +10,8 @@
 A release tool for JavaScript library authors who know what version
 they are shipping and want to be sure it ships clean.
 
+**Needs:** GitHub Actions runners and an npm package set up for OIDC trusted publishing. Internet access to GitHub and npm. No money, no Nostr.
+
 You bump `package.json` and write the CHANGELOG entry. The action
 handles everything else: OIDC trusted publishing, SLSA provenance on
 every publish, a secret scan scoped to the actual publish pack set,

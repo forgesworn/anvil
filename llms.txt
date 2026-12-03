@@ -10,6 +10,8 @@
 > anvil.works (low-code app platform). This is a GitHub Action for
 > npm release pipelines.
 
+Needs: GitHub Actions runners and an npm package set up for OIDC trusted publishing. Internet access to GitHub and npm. No money, no Nostr.
+
 ## ForgeSworn ecosystem
 
 - [ForgeSworn library guide](https://forgesworn.dev/llms.txt): Find related libraries, tools and integration guides by task and runtime.
