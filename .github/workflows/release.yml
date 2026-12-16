@@ -185,6 +185,17 @@ on:
         required: false
         type: string
         default: ''
+      tag-prefix:
+        description: >-
+          Optional prefix stripped from the release tag before it is
+          compared with the package version (for example "native-" for
+          tags like native-v0.1.1). Leave empty for plain v-prefixed
+          tags. Set this when one repository releases more than one
+          package and their versions would otherwise collide in a
+          single tag namespace.
+        required: false
+        type: string
+        default: ''
     secrets:
       JSR_TOKEN:
         description: JSR publishing token (required only if jsr.json exists)
@@ -198,6 +209,7 @@ jobs:
     env:
       ACTION_SRC: .anvil
       PACKAGE_JSON: ${{ inputs.package-json }}
+      TAG_PREFIX: ${{ inputs.tag-prefix }}
       # Precedence: explicit `tag` input (chained flow) > release-event
       # tag_name (legacy manual flow) > GITHUB_REF_NAME (step scripts
       # fall back to this in lib if both are empty).

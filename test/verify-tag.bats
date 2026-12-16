@@ -59,3 +59,24 @@ teardown() {
   GITHUB_REF_NAME="v2.0.0" run "$ACTION_ROOT/steps/verify-tag.sh"
   [ "$status" -eq 0 ]
 }
+
+@test "verify-tag: strips a configured tag prefix" {
+  write_package_json '{"name":"pkg","version":"0.1.1"}'
+  TAG_PREFIX="native-" GIT_TAG="native-v0.1.1" run "$ACTION_ROOT/steps/verify-tag.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ok: tag matches package.json version"* ]]
+}
+
+@test "verify-tag: fails when the tag lacks the configured prefix" {
+  write_package_json '{"name":"pkg","version":"0.1.1"}'
+  TAG_PREFIX="native-" GIT_TAG="v0.1.1" run "$ACTION_ROOT/steps/verify-tag.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"required prefix"* ]]
+}
+
+@test "verify-tag: still compares the whole tag when no prefix is set" {
+  write_package_json '{"name":"pkg","version":"0.1.1"}'
+  GIT_TAG="native-v0.1.1" run "$ACTION_ROOT/steps/verify-tag.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"tag/package.json mismatch"* ]]
+}
