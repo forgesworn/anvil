@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0 (2026-12-16)
+
+### Features
+
+- release a subpackage named by package-json
+
+
+
 ## 0.10.2 (2026-10-18)
 
 ### Bug Fixes
