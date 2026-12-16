@@ -28,6 +28,11 @@ require_cmds jq grep npm
 pkg="${PACKAGE_JSON:-package.json}"
 [[ -f "$pkg" ]] || die "$pkg not found"
 
+# Scan the pack set of the package PACKAGE_JSON names, which may be a
+# subpackage (package-json: bindings/node/package.json). npm pack reports
+# paths relative to the package directory, so scan from there.
+enter_pkg_dir
+
 # ---------------------------------------------------------------------------
 # Derive the pack set from npm itself
 # ---------------------------------------------------------------------------

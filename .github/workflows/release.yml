@@ -88,7 +88,12 @@ on:
         type: string
         default: 'CHANGELOG.md'
       package-json:
-        description: Path to package.json
+        description: >-
+          Path to the package.json to release. Its directory is the
+          packaging directory: npm pack and npm publish run there, so a
+          repository can release a subpackage (for example
+          bindings/node/package.json). npm ci and the build command
+          still run at the repository root, which must own the lockfile.
         required: false
         type: string
         default: 'package.json'

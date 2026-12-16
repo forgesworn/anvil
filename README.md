@@ -340,7 +340,7 @@ bridge fires `release.yml` as the entry-point workflow.
 | `test-command` | `npm test` | Full test suite command |
 | `vector-test-command` | *(empty)* | Frozen-vector gate command |
 | `changelog-file` | `CHANGELOG.md` | Path to CHANGELOG |
-| `package-json` | `package.json` | Path to package.json |
+| `package-json` | `package.json` | Path to package.json. Its directory is where `npm pack` and `npm publish` run, so you can release a subpackage |
 | `audit-level` | `low` | `npm audit` severity floor |
 | `version-strategy` | `manual` | `release.yml` only. One of `manual`, `verify`. `manual` is the default: you bump, you tag, the action publishes. `verify` parses conventional commits and fails if your bump is smaller than what the commits imply. For fully automatic versioning, use the companion `auto-release.yml` workflow instead. |
 | `strict-action-pins` | `true` | If `true` (the default), **verify-action-pins** fails the release on any unpinned `uses:` reference in `.github/workflows`. Set to `false` for warn-only mode. `forgesworn/anvil` is exempt by name. |

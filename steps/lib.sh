@@ -66,6 +66,20 @@ require_cmds() {
   fi
 }
 
+# Enter the directory that owns PACKAGE_JSON, so packaging commands can
+# target a subpackage (e.g. PACKAGE_JSON=bindings/node/package.json).
+# Callers must resolve any relative PACKAGE_JSON reads before calling,
+# because the path no longer resolves once the cwd changes.
+enter_pkg_dir() {
+  local pkg="${PACKAGE_JSON:-package.json}"
+  local dir
+  dir="$(dirname "$pkg")"
+  if [[ "$dir" != "." ]]; then
+    [[ -d "$dir" ]] || die "package directory not found: $dir"
+    cd "$dir" || die "cannot enter package directory: $dir"
+  fi
+}
+
 # Strip a leading "v" from a version-like string, if present.
 # Example: strip_v "v1.2.3" => "1.2.3"
 strip_v() {

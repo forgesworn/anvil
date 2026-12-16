@@ -234,7 +234,7 @@ All in steps/, all bash, all sourcing lib.sh for shared helpers:
 | test-command | npm test | Full test suite command |
 | vector-test-command | (empty) | Frozen-vector gate command (skip if empty) |
 | changelog-file | CHANGELOG.md | Path to changelog |
-| package-json | package.json | Path to package.json |
+| package-json | package.json | Path to package.json; its directory is where npm pack and npm publish run, so a subpackage can be released |
 | audit-level | low | npm audit threshold (low/moderate/high/critical) |
 | version-strategy | manual | manual: you bump and tag; verify: also checks conventional commits |
 | reproducibility-mode | strict | strict: block on mismatch; warn: log only; off: skip build-b |

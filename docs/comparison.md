@@ -95,10 +95,12 @@ killer feature.
 - Supply-chain gates that changesets doesn't offer
 
 **The monorepo gap:**
-This is the main reason to choose changesets today. anvil is
-single-package by design. If you have a monorepo with inter-package
-dependencies, changesets handles that natively. anvil
-requires one workflow per package.
+This is the main reason to choose changesets today. anvil releases one
+package per run: it has no dependency-graph awareness, so it cannot bump
+or publish several inter-dependent packages together. Point `package-json`
+at a subpackage and anvil packs and publishes from that directory with
+the same gates, but keeping versions in step across packages is still
+yours to do.
 
 **Who should switch:**
 Single-package library authors who use changesets but find the

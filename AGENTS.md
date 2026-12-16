@@ -57,7 +57,9 @@ examples/            Consumer setup guide
   gh, npm, shasum, awk, sed, find, grep).
 - **Threat model is load-bearing**: any change that expands the attack
   surface must update `THREAT-MODEL.md` first.
-- **Non-goals**: monorepo support (single-package by design), Node-based
+- **Non-goals**: multi-package release graphs (one package per release;
+  a subpackage may be named via `package-json`, but anvil does not bump or
+  publish several inter-dependent packages together), Node-based
   tooling inside the action, automated semver from commits as a
   release-blocking step (`verify` mode warns; `auto-release.yml` is a
   separate companion workflow, not a version-strategy value), dependencies
