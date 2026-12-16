@@ -174,3 +174,35 @@ NPM
   [ "$status" -eq 1 ]
   [[ "$output" == *"SOURCE_DATE_EPOCH"* ]]
 }
+
+@test "record-tarball: packs the subpackage that PACKAGE_JSON points at" {
+  command -v npm >/dev/null 2>&1 || skip "npm not available"
+
+  # A root package that would pack as root-1.0.0.tgz, and a subpackage
+  # carrying different content. The recorded filename proves which
+  # directory npm pack ran in.
+  write_package_json '{"name":"root-pkg","version":"1.0.0","files":["index.js"]}'
+  write_file "index.js" "module.exports = 1;"
+  write_file "sub/package.json" '{"name":"sub-pkg","version":"2.0.0","files":["index.js"]}'
+  write_file "sub/index.js" "module.exports = 2;"
+
+  export PACKAGE_JSON="sub/package.json"
+  run "$ACTION_ROOT/steps/record-tarball.sh"
+  [ "$status" -eq 0 ]
+
+  meta="$TARBALL_META_DIR/tarball.meta"
+  [ -f "$meta" ]
+  grep -q '^filename=sub-pkg-2.0.0.tgz$' "$meta"
+}
+
+@test "record-tarball: fails when the subpackage directory is missing" {
+  command -v npm >/dev/null 2>&1 || skip "npm not available"
+
+  write_package_json '{"name":"test-pkg","version":"1.0.0","files":["index.js"]}'
+  write_file "index.js" "module.exports = 1;"
+
+  export PACKAGE_JSON="missing/package.json"
+  run "$ACTION_ROOT/steps/record-tarball.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"not found"* ]]
+}

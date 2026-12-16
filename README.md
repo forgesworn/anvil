@@ -340,12 +340,13 @@ bridge fires `release.yml` as the entry-point workflow.
 | `test-command` | `npm test` | Full test suite command |
 | `vector-test-command` | *(empty)* | Frozen-vector gate command |
 | `changelog-file` | `CHANGELOG.md` | Path to CHANGELOG |
-| `package-json` | `package.json` | Path to package.json |
+| `package-json` | `package.json` | Path to package.json. Its directory is where `npm pack` and `npm publish` run, so you can release a subpackage |
 | `audit-level` | `low` | `npm audit` severity floor |
 | `version-strategy` | `manual` | `release.yml` only. One of `manual`, `verify`. `manual` is the default: you bump, you tag, the action publishes. `verify` parses conventional commits and fails if your bump is smaller than what the commits imply. For fully automatic versioning, use the companion `auto-release.yml` workflow instead. |
 | `strict-action-pins` | `true` | If `true` (the default), **verify-action-pins** fails the release on any unpinned `uses:` reference in `.github/workflows`. Set to `false` for warn-only mode. `forgesworn/anvil` is exempt by name. |
 | `reproducibility-mode` | `strict` | Reusable workflow only. One of `strict`, `warn`, `off`. `strict` blocks the release if the two parallel builds produce different sha256s. `warn` logs the mismatch but publishes. `off` skips the second build entirely (v0.3 single-runner behaviour). The composite action silently ignores this input (it cannot run the two-build DAG; see "Advanced: composite action directly"). |
 | `tag` | *(empty)* | `release.yml` only. Explicit release tag (e.g. `v1.2.3`). Used by `auto-release.yml`'s chained publish job to pass the freshly-created tag. Empty defaults to `github.event.release.tag_name`, preserving the legacy release-event trigger path. |
+| `tag-prefix` | *(empty)* | `release.yml` only. Prefix stripped from the tag before it is compared with the package version, so one repository can release several packages without their tags colliding (`native-v0.1.1` with `tag-prefix: native-`). A tag missing the prefix fails the release. |
 | `dry-run` | `false` | Skip real publish (for smoke-testing) |
 | `publish-environment` | `npm-publish` | Reusable workflow only. GitHub Environment attached to the publish job. Configure this same value in npm's trusted publisher Environment field to bind OIDC publishing to the protected publish environment. |
 | `debug` | `false` | If `true`, run a diagnostic step before publish that dumps npm version, redacted `.npmrc`, OIDC env vars, and `npm config list`. Flip this on when debugging trusted-publisher errors -- see "Trusted publisher caveat". Does not print token values. |

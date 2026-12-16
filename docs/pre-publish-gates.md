@@ -32,7 +32,9 @@ target) are deduplicated so each file is checked exactly once.
 
 No configuration required. The check runs automatically as part of the
 build-a job. The only relevant input is `package-json` (defaults to
-`package.json`) which controls the path to the manifest file.
+`package.json`) which controls the path to the manifest file. The scan
+packs from that manifest's directory, so naming a subpackage scans the
+subpackage's own pack set.
 
 There is no way to skip or disable this gate -- it is always on. If your
 `package.json` declares exports, every path must exist after `npm run

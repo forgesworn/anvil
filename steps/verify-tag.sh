@@ -27,6 +27,16 @@ pkg_version="$(jq -r '.version // empty' "$pkg")"
 tag="${GIT_TAG:-${GITHUB_REF_NAME:-}}"
 [[ -n "$tag" ]] || die "no tag provided (set GIT_TAG or GITHUB_REF_NAME)"
 
+# A repository that releases more than one package needs a tag namespace
+# per package (native-v0.1.1 alongside v0.2.2), so the version comparison
+# ignores an optional prefix. A missing prefix is a misconfiguration, not
+# a licence to compare the whole tag: fail loudly.
+prefix="${TAG_PREFIX:-}"
+if [[ -n "$prefix" ]]; then
+  [[ "$tag" == "$prefix"* ]] || die "tag '$tag' does not carry the required prefix '$prefix'"
+  tag="${tag#"$prefix"}"
+fi
+
 tag_stripped="$(strip_v "$tag")"
 
 log "package version: $pkg_version"

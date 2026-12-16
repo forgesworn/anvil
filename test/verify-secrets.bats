@@ -138,3 +138,18 @@ child_nsec = nsec1l3329mrljxtscjzln469xf5drf4qwfe7aq5u73xgw6zl0p6c7p8sd6vumk
   [ "$status" -eq 1 ]
   [[ "$output" == *"not found"* ]]
 }
+
+@test "verify-secrets: scans the subpackage that PACKAGE_JSON points at" {
+  # The root package is clean and the secret sits in the subpackage, so
+  # this passes only if the scan runs in the package's own directory.
+  write_package_json '{"name":"root","version":"1.0.0","files":["dist"]}'
+  write_file "dist/index.js" "export {};"
+  write_file "sub/package.json" '{"name":"sub-pkg","version":"2.0.0","files":["lib"]}'
+  write_file "sub/lib/index.js" "// -----BEGIN RSA PRIVATE KEY-----"
+
+  export PACKAGE_JSON="sub/package.json"
+  run "$ACTION_ROOT/steps/verify-secrets.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"forbidden content"* ]]
+  [[ "$output" == *"lib/index.js"* ]]
+}

@@ -41,6 +41,14 @@ require_cmds jq npm shasum
 pkg="${PACKAGE_JSON:-package.json}"
 [[ -f "$pkg" ]] || die "$pkg not found"
 
+# Packaging runs in the directory that owns PACKAGE_JSON, so a caller can
+# release a subpackage (package-json: bindings/node/package.json). Resolve
+# the meta directory against the repo root first, then change directory.
+meta_dir="${TARBALL_META_DIR:-${RUNNER_TEMP:-/tmp}/forgesworn-anvil}"
+mkdir -p "$meta_dir"
+meta_dir="$(cd "$meta_dir" && pwd)"
+enter_pkg_dir
+
 # Derive SOURCE_DATE_EPOCH from git if not already set. Without an
 # epoch we cannot guarantee reproducibility — fail loudly rather than
 # silently fall back to wall-clock time.
@@ -57,9 +65,6 @@ log "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH"
 # SOURCE_DATE_EPOCH, the resulting tar headers are still byte-equal
 # because every file has the same mtime by the time we pack.
 "${SCRIPT_DIR}/normalise-mtimes.sh"
-
-meta_dir="${TARBALL_META_DIR:-${RUNNER_TEMP:-/tmp}/forgesworn-anvil}"
-mkdir -p "$meta_dir"
 
 log "packing into $meta_dir"
 # npm pack runs prepack/prepare lifecycle scripts, whose stdout gets
