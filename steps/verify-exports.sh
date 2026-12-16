@@ -23,6 +23,12 @@ require_cmds jq
 pkg="${PACKAGE_JSON:-package.json}"
 [[ -f "$pkg" ]] || die "$pkg not found"
 
+# Exports targets are relative to the package, not the repository root,
+# so resolve the manifest to an absolute path and check the targets from
+# the package's own directory.
+pkg="$(cd "$(dirname "$pkg")" && pwd)/$(basename "$pkg")"
+enter_pkg_dir
+
 # Flatten .exports into a list of leaf string values ending in a real path.
 # We use jq's walk in a portable way: any leaf string that starts with
 # "./" is treated as a path to verify.

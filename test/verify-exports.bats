@@ -138,3 +138,27 @@ teardown() {
   run "$ACTION_ROOT/steps/verify-exports.sh"
   [ "$status" -eq 0 ]
 }
+
+@test "verify-exports: resolves targets inside the subpackage named by PACKAGE_JSON" {
+  write_package_json '{"name":"root","version":"1.0.0","exports":{".":"./index.js"}}'
+  write_file "index.js" "export {};"
+  write_file "sub/package.json" '{"name":"sub-pkg","version":"2.0.0","exports":{".":"./dist/index.js"}}'
+  write_file "sub/dist/index.js" "export {};"
+
+  export PACKAGE_JSON="sub/package.json"
+  run "$ACTION_ROOT/steps/verify-exports.sh"
+  [ "$status" -eq 0 ]
+}
+
+@test "verify-exports: fails when the subpackage target is missing though the root has one" {
+  # The root satisfies ./index.js; the subpackage does not. Checking from
+  # the repository root would wrongly pass.
+  write_package_json '{"name":"root","version":"1.0.0","exports":{".":"./index.js"}}'
+  write_file "index.js" "export {};"
+  write_file "sub/package.json" '{"name":"sub-pkg","version":"2.0.0","exports":{".":"./index.js"}}'
+
+  export PACKAGE_JSON="sub/package.json"
+  run "$ACTION_ROOT/steps/verify-exports.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"missing on disk"* ]]
+}
