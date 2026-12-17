@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.1 (2026-12-17)
+
+### Bug Fixes
+
+- resolve exports targets from the package directory
+
+
+
 ## 0.11.0 (2026-12-16)
 
 ### Features
