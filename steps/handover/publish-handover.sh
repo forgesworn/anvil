@@ -63,11 +63,14 @@ for npmrc in .npmrc "${NPM_CONFIG_USERCONFIG:-}"; do
   fi
 done
 
+registry_url="${REGISTRY_URL:-https://registry.npmjs.org}"
+[[ "$registry_url" =~ ^https?://[^[:space:]]+$ ]] || die "invalid REGISTRY_URL: $registry_url"
+
 # Registry idempotency check before checking expiry: an identical sha512 already
 # published succeeds cleanly even if the handover has since expired.
 view_err="$(mktemp)"
 trap 'rm -f "$view_err"' EXIT
-if registry_integrity="$(npm view "${name}@${version}" dist.integrity 2>"$view_err")"; then
+if registry_integrity="$(npm view --registry "$registry_url" "${name}@${version}" dist.integrity 2>"$view_err")"; then
   registry_integrity="${registry_integrity//$'\r'/}"
   if [[ -n "$registry_integrity" ]]; then
     if [[ "$registry_integrity" == "$sha512" ]]; then
@@ -92,7 +95,7 @@ if [[ "$expired" == "1" ]]; then
 fi
 
 log "running dry-run first (--ignore-scripts --tag $dist_tag)"
-if ! npm publish --dry-run --ignore-scripts --tag "$dist_tag" --access public "$TARBALL_FILE"; then
+if ! npm publish --dry-run --ignore-scripts --tag "$dist_tag" --access public --registry "$registry_url" "$TARBALL_FILE"; then
   die "npm publish --dry-run failed"
 fi
 
@@ -102,7 +105,7 @@ if [[ "${DRY_RUN:-0}" == "1" ]]; then
 fi
 
 log "publishing $TARBALL_FILE with --ignore-scripts --tag $dist_tag"
-if ! npm publish --ignore-scripts --tag "$dist_tag" --access public "$TARBALL_FILE"; then
+if ! npm publish --ignore-scripts --tag "$dist_tag" --access public --registry "$registry_url" "$TARBALL_FILE"; then
   die "npm publish failed"
 fi
 

@@ -168,6 +168,11 @@ const keys = Object.keys(st);
 if (keys.length !== FIELDS.length || FIELDS.some((f) => !Object.hasOwn(st, f))) {
   fail('handover content fields do not match canonical 14-field schema');
 }
+const canonical = {};
+for (const k of [...FIELDS].sort()) canonical[k] = st[k];
+if (ev.content !== JSON.stringify(canonical)) {
+  fail('handover content must be canonical JSON without duplicate keys');
+}
 if (st.type !== 'npm-handover') fail(`expected type npm-handover, got ${String(st.type)}`);
 if (typeof st.name !== 'string' || st.name.length > 214 || st.name.includes('..') || !/^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(st.name)) {
   fail('invalid npm package name');
@@ -192,7 +197,7 @@ const expiresAt = st['expires-at'];
 if (!isInt(issuedAt) || !isInt(expiresAt) || expiresAt <= issuedAt || expiresAt - issuedAt > MAX_TTL) fail('invalid handover lifetime');
 const now = Math.floor(Date.now() / 1000);
 if (issuedAt > now + CLOCK_SKEW) fail('handover issued-at is in the future');
-const expired = now > expiresAt ? 1 : 0;
+const expired = now >= expiresAt ? 1 : 0;
 
 if (resolveOnly) {
   process.stdout.write(`file=${st.file}\n`);

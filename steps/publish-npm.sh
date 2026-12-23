@@ -80,11 +80,14 @@ done < "$meta_file"
 tarball_path="$meta_dir/$filename"
 [[ -f "$tarball_path" ]] || die "tarball not found at $tarball_path"
 
+registry_url="${REGISTRY_URL:-https://registry.npmjs.org}"
+[[ "$registry_url" =~ ^https?://[^[:space:]]+$ ]] || die "invalid REGISTRY_URL: $registry_url"
+
 # Idempotency and substitution alarm. E404 means clean first publish;
 # any other `npm view` failure is ambiguous, so fail closed.
 view_err="$(mktemp)"
 trap 'rm -f "$view_err"' EXIT
-if registry_integrity="$(npm view "${name}@${version}" dist.integrity 2>"$view_err")"; then
+if registry_integrity="$(npm view --registry "$registry_url" "${name}@${version}" dist.integrity 2>"$view_err")"; then
   if [[ -n "$registry_integrity" ]]; then
     if [[ "$registry_integrity" == "$recorded_integrity" ]]; then
       ok "${name}@${version} already on registry with matching integrity — nothing to publish"
@@ -107,7 +110,7 @@ fi
 
 # Do not pass --provenance; package.json publishConfig drives it.
 log "running dry-run first"
-if ! npm publish --dry-run --access public "$tarball_path"; then
+if ! npm publish --dry-run --access public --registry "$registry_url" "$tarball_path"; then
   die "npm publish --dry-run failed"
 fi
 
@@ -117,7 +120,7 @@ if [[ "${DRY_RUN:-0}" == "1" ]]; then
 fi
 
 log "publishing $tarball_path"
-if ! npm publish --access public "$tarball_path"; then
+if ! npm publish --access public --registry "$registry_url" "$tarball_path"; then
   die "npm publish failed"
 fi
 
