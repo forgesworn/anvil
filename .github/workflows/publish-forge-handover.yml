@@ -1,0 +1,176 @@
+# Upload-only Forge npm handover publisher via OIDC trusted publishing.
+#
+# Consumes pre-built Forge release assets attached to a GitHub Release
+# (`<tag>.npm-handover.json` + signed `.tgz`), verifies the SLH-DSA-SHA2-128s
+# handover against the caller-pinned release key, and uploads via `npm publish
+# --ignore-scripts` without checking out consumer code or running builds.
+
+name: Publish Forge Handover
+
+on:
+  workflow_call:
+    inputs:
+      release-key:
+        description: Pinned 64-hex-char SLH-DSA-SHA2-128s release public key
+        required: true
+        type: string
+      tag:
+        description: Release git tag to publish (defaults to release tag event or ref_name)
+        required: false
+        type: string
+        default: ''
+      publish-environment:
+        description: GitHub Environment protecting OIDC publish (required reviewers recommended)
+        required: false
+        type: string
+        default: 'npm-publish'
+      registry-url:
+        description: npm registry URL
+        required: false
+        type: string
+        default: 'https://registry.npmjs.org'
+      node-version:
+        description: Node version (must ship Node 24 SLH-DSA support and npm >= 11.5.x for OIDC)
+        required: false
+        type: string
+        default: '24.11.0'
+      dry-run:
+        description: Verify and run npm publish --dry-run without uploading
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  publish-handover:
+    runs-on: ubuntu-24.04
+    environment:
+      name: ${{ inputs.publish-environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ACTION_SRC: _forgesworn-anvil
+    steps:
+      - name: Checkout anvil at pinned SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: forgesworn/anvil
+          ref: ${{ job.workflow_sha }}
+          path: ${{ env.ACTION_SRC }}
+          persist-credentials: false
+
+      - name: Verify pinned anvil checkout
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+          ACTION_SRC: ${{ env.ACTION_SRC }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::job.workflow_sha is empty or invalid (got '${WORKFLOW_SHA}')" >&2
+            exit 1
+          fi
+          actual="$(git -C "$ACTION_SRC" rev-parse HEAD)"
+          if [[ "$actual" != "$WORKFLOW_SHA" ]]; then
+            echo "::error::checked-out anvil SHA ($actual) differs from pinned workflow SHA ($WORKFLOW_SHA)" >&2
+            exit 1
+          fi
+
+      - name: Setup Node with OIDC registry
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          registry-url: ${{ inputs.registry-url }}
+
+      - name: Resolve tag and peeled commit SHA
+        id: resolve-ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="$INPUT_TAG"
+          if [[ -z "$tag" && -n "$EVENT_TAG" ]]; then
+            tag="$EVENT_TAG"
+          elif [[ -z "$tag" && "$REF_TYPE" == "tag" ]]; then
+            tag="$REF_NAME"
+          fi
+          [[ -n "$tag" ]] || { echo "::error::unable to determine release tag" >&2; exit 1; }
+          if [[ "$tag" == *..* || "$tag" == *.lock || ! "$tag" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$ ]]; then
+            echo "::error::invalid release tag format: $tag" >&2
+            exit 1
+          fi
+
+          obj_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq '.object')"
+          obj_type="$(jq -r '.type' <<< "$obj_json")"
+          obj_sha="$(jq -r '.sha' <<< "$obj_json")"
+
+          hops=0
+          while [[ "$obj_type" == "tag" && $hops -lt 5 ]]; do
+            obj_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${obj_sha}" --jq '.object')"
+            obj_type="$(jq -r '.type' <<< "$obj_json")"
+            obj_sha="$(jq -r '.sha' <<< "$obj_json")"
+            hops=$((hops + 1))
+          done
+
+          if [[ "$obj_type" != "commit" || ! "$obj_sha" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+            echo "::error::tag $tag did not peel to a commit SHA (got $obj_type $obj_sha)" >&2
+            exit 1
+          fi
+
+          {
+            echo "tag=$tag"
+            echo "commit=$obj_sha"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download handover and tarball from GitHub Release
+        id: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.resolve-ref.outputs.tag }}
+          COMMIT_SHA: ${{ steps.resolve-ref.outputs.commit }}
+          RELEASE_KEY: ${{ inputs.release-key }}
+        run: |
+          set -euo pipefail
+          work_dir="${RUNNER_TEMP}/forge-handover"
+          rm -rf "$work_dir"
+          mkdir -p "$work_dir"
+
+          handover_name="${TAG}.npm-handover.json"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$handover_name" --dir "$work_dir"
+          handover_path="$work_dir/$handover_name"
+          [[ -f "$handover_path" ]] || { echo "::error::missing $handover_name" >&2; exit 1; }
+
+          resolved="$(HANDOVER_FILE="$handover_path" RELEASE_KEY="$RELEASE_KEY" \
+            EXPECTED_GITHUB="$GITHUB_REPOSITORY" EXPECTED_TAG="$TAG" EXPECTED_COMMIT="$COMMIT_SHA" \
+            node "$ACTION_SRC/steps/handover/verify-handover.mjs" --resolve-file)"
+          tar_file=""
+          while IFS='=' read -r k v; do
+            if [[ "$k" == "file" ]]; then tar_file="$v"; fi
+          done <<< "$resolved"
+          [[ -n "$tar_file" && "$tar_file" != *..* && "$tar_file" != */* ]] || { echo "::error::bad file $tar_file" >&2; exit 1; }
+
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$tar_file" --dir "$work_dir"
+          tar_path="$work_dir/$tar_file"
+          [[ -f "$tar_path" ]] || { echo "::error::missing tarball $tar_file" >&2; exit 1; }
+
+          {
+            echo "handover=$handover_path"
+            echo "tarball=$tar_path"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Verify handover and publish to npm
+        env:
+          HANDOVER_FILE: ${{ steps.assets.outputs.handover }}
+          TARBALL_FILE: ${{ steps.assets.outputs.tarball }}
+          RELEASE_KEY: ${{ inputs.release-key }}
+          EXPECTED_GITHUB: ${{ github.repository }}
+          EXPECTED_TAG: ${{ steps.resolve-ref.outputs.tag }}
+          EXPECTED_COMMIT: ${{ steps.resolve-ref.outputs.commit }}
+          REGISTRY_URL: ${{ inputs.registry-url }}
+          DRY_RUN: ${{ inputs.dry-run && '1' || '0' }}
+        run: "$ACTION_SRC/steps/handover/publish-handover.sh"

@@ -124,9 +124,25 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: forgesworn/anvil
-          ref: ${{ github.job_workflow_sha }}
+          ref: ${{ job.workflow_sha }}
           path: ${{ env.ACTION_SRC }}
           persist-credentials: false
+
+      - name: Verify pinned anvil checkout
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+          ACTION_SRC: ${{ env.ACTION_SRC }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::job.workflow_sha is empty or invalid (got '${WORKFLOW_SHA}')" >&2
+            exit 1
+          fi
+          actual="$(git -C "$ACTION_SRC" rev-parse HEAD)"
+          if [[ "$actual" != "$WORKFLOW_SHA" ]]; then
+            echo "::error::checked-out anvil SHA ($actual) differs from pinned workflow SHA ($WORKFLOW_SHA)" >&2
+            exit 1
+          fi
 
       - name: Parse conventional commits
         id: parse

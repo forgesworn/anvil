@@ -162,7 +162,7 @@ EOF
 
   run "$ACTION_ROOT/steps/publish-npm.sh"
   [ "$status" -eq 0 ]
-  grep -q "^NPM_CALL: publish --access public $meta_dir/test-pkg-1.0.0.tgz$" "$NPM_LOG"
+  grep -q "^NPM_CALL: publish --access public --registry https://registry.npmjs.org $meta_dir/test-pkg-1.0.0.tgz$" "$NPM_LOG"
 }
 
 @test "publish-npm: allows setup-node template _authToken in npmrc" {
@@ -173,7 +173,7 @@ EOF
 
   run "$ACTION_ROOT/steps/publish-npm.sh"
   [ "$status" -eq 0 ]
-  grep -q "^NPM_CALL: publish --access public $meta_dir/test-pkg-1.0.0.tgz$" "$NPM_LOG"
+  grep -q "^NPM_CALL: publish --access public --registry https://registry.npmjs.org $meta_dir/test-pkg-1.0.0.tgz$" "$NPM_LOG"
 }
 
 @test "publish-npm: happy path runs dry-run then real publish on the recorded tarball" {
@@ -185,12 +185,27 @@ EOF
   run "$ACTION_ROOT/steps/publish-npm.sh"
   [ "$status" -eq 0 ]
 
-  # The view check fired against name@version.
-  grep -q '^NPM_CALL: view test-pkg@1.0.0 dist.integrity$' "$NPM_LOG"
+  # The view check fired against name@version with pinned --registry.
+  grep -q '^NPM_CALL: view --registry https://registry.npmjs.org test-pkg@1.0.0 dist.integrity$' "$NPM_LOG"
 
-  # Both publish calls fired with the recorded tarball path.
-  grep -q "^NPM_CALL: publish --dry-run --access public $meta_dir/test-pkg-1.0.0.tgz$" "$NPM_LOG"
-  grep -q "^NPM_CALL: publish --access public $meta_dir/test-pkg-1.0.0.tgz$" "$NPM_LOG"
+  # Both publish calls fired with the recorded tarball path and pinned --registry.
+  grep -q "^NPM_CALL: publish --dry-run --access public --registry https://registry.npmjs.org $meta_dir/test-pkg-1.0.0.tgz$" "$NPM_LOG"
+  grep -q "^NPM_CALL: publish --access public --registry https://registry.npmjs.org $meta_dir/test-pkg-1.0.0.tgz$" "$NPM_LOG"
+}
+
+@test "publish-npm: passes custom REGISTRY_URL via --registry" {
+  command -v jq >/dev/null 2>&1 || skip "jq not available"
+
+  setup_release_fixture "test-pkg" "1.0.0" "sha512-LOCAL"
+  export REGISTRY_URL="https://registry.example.test"
+
+  run "$ACTION_ROOT/steps/publish-npm.sh"
+  unset REGISTRY_URL
+  [ "$status" -eq 0 ]
+
+  grep -q '^NPM_CALL: view --registry https://registry.example.test test-pkg@1.0.0 dist.integrity$' "$NPM_LOG"
+  grep -q "^NPM_CALL: publish --dry-run --access public --registry https://registry.example.test $meta_dir/test-pkg-1.0.0.tgz$" "$NPM_LOG"
+  grep -q "^NPM_CALL: publish --access public --registry https://registry.example.test $meta_dir/test-pkg-1.0.0.tgz$" "$NPM_LOG"
 }
 
 @test "publish-npm: idempotent skip when registry integrity matches" {
@@ -203,8 +218,8 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$output" == *"already on registry with matching integrity"* ]]
 
-  # The view fired but no publish call should have.
-  grep -q 'view test-pkg@1.0.0 dist.integrity' "$NPM_LOG"
+  # The view fired with pinned --registry but no publish call should have.
+  grep -q 'view --registry https://registry.npmjs.org test-pkg@1.0.0 dist.integrity' "$NPM_LOG"
   ! grep -q 'NPM_CALL: publish' "$NPM_LOG"
 }
 
@@ -236,7 +251,7 @@ EOF
 
   # Dry-run publish fired; real publish (without --dry-run) did not.
   grep -q 'publish --dry-run --access public' "$NPM_LOG"
-  ! grep -qE 'NPM_CALL: publish --access public [^-]' "$NPM_LOG"
+  ! grep -qE 'NPM_CALL: publish --access public --registry [^ ]+ [^-]' "$NPM_LOG"
 }
 
 @test "publish-npm: fails when the meta file is missing" {
@@ -324,7 +339,7 @@ EOF
   run "$ACTION_ROOT/steps/publish-npm.sh"
   [ "$status" -eq 0 ]
   [[ "$output" == *"not on registry (E404)"* ]]
-  grep -q "publish --access public $meta_dir/test-pkg-1.0.0.tgz" "$NPM_LOG"
+  grep -q "publish --access public --registry https://registry.npmjs.org $meta_dir/test-pkg-1.0.0.tgz" "$NPM_LOG"
 }
 
 @test "publish-npm: scoped package publishes the unscoped-prefixed local pack" {
@@ -336,7 +351,7 @@ EOF
   [ "$status" -eq 0 ]
 
   # The local pack filename for a scoped package flattens the scope.
-  grep -q "publish --access public $meta_dir/forgesworn-shamir-words-1.1.0.tgz" "$NPM_LOG"
+  grep -q "publish --access public --registry https://registry.npmjs.org $meta_dir/forgesworn-shamir-words-1.1.0.tgz" "$NPM_LOG"
   # And the view check uses the scoped name verbatim.
-  grep -q '^NPM_CALL: view @forgesworn/shamir-words@1.1.0 dist.integrity$' "$NPM_LOG"
+  grep -q '^NPM_CALL: view --registry https://registry.npmjs.org @forgesworn/shamir-words@1.1.0 dist.integrity$' "$NPM_LOG"
 }
