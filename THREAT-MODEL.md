@@ -8,8 +8,13 @@ of the defences listed below, that change needs explicit justification.
 ## Design principles (relevant to threats)
 
 1. **The release tool's own dep tree must be smaller than the libraries it
-   ships.** Pure `bash` + `jq` + `gh` + `npm`. No Node tooling. No Docker.
-   No compiled binaries the consumer cannot read.
+   ships.** The core build-and-publish path (`steps/*.sh`) is pure `bash` +
+   `jq` + `gh` + `npm` with no Node tooling and no Docker. The separate
+   upload-only Forge handover path (`steps/handover/*`) uses Node built-in
+   modules (`node:crypto`, `node:fs`, `node:zlib`) solely for post-quantum
+   `slh-dsa-sha2-128s` signature verification and offline tarball header
+   inspection, with zero third-party packages and no compiled binaries
+   the consumer cannot read.
 2. **OIDC trusted publishing throughout.** No long-lived `NPM_TOKEN`
    stored in any consuming repo. SLSA provenance attached to every publish.
 3. **Hard pre-publish gates over automated cleverness.** A failed gate
@@ -23,7 +28,9 @@ of the defences listed below, that change needs explicit justification.
    publish, and GitHub Release body. No scheduled releases, no
    "publish on timer".
 5. **The action source must be auditable in under thirty minutes total.**
-   Currently ~1600 lines of bash across all step scripts.
+   The core `steps/*.sh` path stays within a ~1,900-line budget; the
+   separate upload-only `steps/handover/*` path carries its own ~400-line
+   budget.
 
 ## Threats addressed
 
@@ -40,7 +47,8 @@ of the defences listed below, that change needs explicit justification.
 | Consumer repo leaking a PAT used to bridge the auto-release → release.yml event chain | Replaced event coupling with `workflow_call` coupling in v0.6. The chained auto-release flow needs no PAT — one workflow run, one `GITHUB_TOKEN`, no long-lived credential in the consumer repo. Legacy `GH_TOKEN` secret is still accepted but silently unused; a stale PAT in a consumer repo no longer weakens anything. |
 | Unreviewed npm publish after the release workflow starts | The reusable workflow attaches the publish job to the `npm-publish` GitHub Environment by default. Consumers can configure that environment with required reviewers, prevent self-review, and release-ref restrictions, then bind npm trusted publishing to the same environment. |
 | Maintainer accidentally leaving legacy npm token publishing enabled in the release job | `publish-npm` fails if `NPM_TOKEN` or a real `NODE_AUTH_TOKEN` is set, or if npm auth material is present in `.npmrc`. The literal `actions/setup-node` placeholders (`NODE_AUTH_TOKEN=XXXXX-XXXXX-XXXXX-XXXXX` and `_authToken=${NODE_AUTH_TOKEN}`) are accepted because they carry no secret material; npm 11.5+ ignores them during OIDC exchange. npm publish must go through OIDC trusted publishing, and `publishConfig.provenance: true` is enforced before upload. |
-| Supply-chain attack via the action's own transitive dependencies | The action has no Node dependencies. It invokes `bash`, `jq`, `gh`, `npm`, and `sed`/`awk`/`find`/`grep` from the GitHub-managed runner image. No fetched binaries. |
+| Supply-chain attack via the action's own transitive dependencies | The action has zero third-party Node dependencies. Core steps invoke `bash`, `jq`, `gh`, `npm`, and `sed`/`awk`/`find`/`grep` from the GitHub-managed runner image; the upload-only `steps/handover/*` path adds only Node 24 built-in modules (`node:crypto`, `node:fs`, `node:zlib`). No fetched binaries. |
+| Tampered or replayed Forge handover asset stored on GitHub | `steps/handover/verify-handover.mjs` treats GitHub Release assets as untrusted storage: it enforces size caps (32 KiB JSON, 32 MiB tarball/unpacked tar), checks the raw `slh-dsa-sha2-128s` post-quantum signature with context `forgesworn-forge statement v1` over UTF-8 `content` bytes, verifies exact 14-field schema + `type: "npm-handover"`, binds `github`/`tag`/`commit` to the workflow context and peeled git tag commit, matches tarball `size`/`sha256`/`sha512`, inspects `package/package.json` (`name`, `version`, `publishConfig.provenance: true`) while rejecting symlinks/hardlinks/traversal/duplicate entries, and enforces handover timestamps (24 h max TTL, 300 s clock skew). |
 | Race between parallel releases publishing the same version twice | `publish-npm` is idempotent: if the exact version is already on the registry, it exits `0` without re-publishing. |
 | Registry tarball substitution between publish and consumer fetch | `record-tarball` packs the artefact once and writes its sha512 (npm integrity format) plus sha256 to a meta file. `publish-npm` uploads that exact tarball — not a re-pack — and on a clean re-run compares the registry's `dist.integrity` to the recorded value: a mismatch fails the workflow loudly. The hashes are also stamped into the GitHub Release body so consumers can `curl | shasum` the registry tarball at any time. |
 | Compromised third-party action re-pointed at malicious code via tag mutation (the `tj-actions/changed-files` 2025-03 vector) | `verify-action-pins` walks `.github/workflows/*.yml` in the consumer repo and warns on any `uses: owner/repo@ref` line whose ref is not a 40-char hex SHA. Warn-only by default; `strict-action-pins: true` promotes to fail. |
@@ -246,6 +254,29 @@ end-of-line or a non-version character", with an optional leading `v`
 consumed. This correctly accepts `## 1.5.0`, `## v1.5.0`,
 `## 1.5.0 (2026-04-11)`, and `### [1.5.0] - 2026-04-11`, and correctly
 rejects `## Pre-1.5.0`, `## 1.5.0-rc.1`, `## 1.5.00`, and `## 11.5.0`.
+
+### Forge upload-only handover (`publish-forge-handover.yml`)
+
+`publish-forge-handover.yml` publishes pre-built tarballs produced in
+Forge and staged as untrusted assets on a GitHub Release alongside a
+signed `npm-handover` JSON record.
+
+- **Verification boundary.** `steps/handover/verify-handover.mjs` checks
+  only the `slh-dsa-sha2-128s` `pq-sig` tag against the caller-supplied
+  32-byte verifying key and domain-separation context
+  (`forgesworn-forge statement v1`) over UTF-8 `content` bytes. Classical
+  secp256k1 event fields (`id`, `pubkey`, `sig`, `created_at`) and Nostr
+  wrapper fields outside `content` are ignored by anvil and logged as
+  unchecked.
+- **No build or lifecycle script execution.** `publish-handover.sh`
+  never checks out consumer build inputs beyond reading the tag ref via
+  `gh api` and runs `npm publish --ignore-scripts` so tarball contents
+  cannot execute code on the runner.
+- **Idempotency vs expiry.** If `npm view <name>@<version> dist.integrity`
+  returns the handover's exact `sha512` SRI digest, `publish-handover.sh`
+  exits `0` even if `expires-at` has passed. Any `sha512` mismatch or
+  non-404 registry error fails, and an `E404` package version fails if
+  the handover is expired.
 
 ## Reporting vulnerabilities
 

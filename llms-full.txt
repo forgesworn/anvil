@@ -3,8 +3,9 @@
 > Forge-hardened release tool for JS/TS libraries. Multi-runner
 > reproducible-build attestation, OIDC trusted publishing, SLSA
 > provenance, pre-publish secret scan, exports-map check, frozen-vector
-> gate, runtime-only npm audit, action-pin auditing. Pure bash, ~1600
-> lines, auditable in thirty minutes.
+> gate, runtime-only npm audit, action-pin auditing. Core pure bash (~1,900
+> lines) plus a ~400-line upload-only Forge handover verifier using Node 24
+> built-ins, auditable in thirty minutes with zero third-party packages.
 >
 > Not to be confused with Foundry's `anvil` (Ethereum dev node) or
 > anvil.works (low-code app platform). This is a GitHub Action for
@@ -13,7 +14,8 @@
 ## What this is
 
 A GitHub Action (reusable workflow + composite fallback) that publishes
-npm packages with hard pre-publish gates. Zero dependencies, pure bash,
+npm packages with hard pre-publish gates. Zero third-party dependencies,
+core pure bash plus a built-in Node 24 SLH-DSA verifier for Forge handovers,
 auditable in thirty minutes.
 
 The flagship feature: two parallel CI builds on independent runners must

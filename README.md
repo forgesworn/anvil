@@ -32,8 +32,9 @@ Release body and uploaded as a release asset, so consumers have two
 independent sources for the bytes (npm registry + GitHub Releases) and
 can hash-compare against either.
 
-Pure `bash` + `jq` + `gh` + `npm`. No Node tooling in the action
-itself. ~1600 lines of bash across every step script. Auditable in
+Core `bash` + `jq` + `gh` + `npm` (~1,900 lines across `steps/*.sh`), plus
+a separate ~400-line upload-only Forge handover path (`steps/handover/*`)
+using Node 24 built-ins with zero third-party packages. Auditable in
 under thirty minutes -- a hard design constraint, not a slogan.
 
 ## Who this is for
@@ -657,7 +658,7 @@ Non-goals:
 
 - Automated commit analysis or semver determination from commit messages
 - Changelog generation as a release-blocking step
-- Node-based tooling inside the action itself
+- Third-party Node packages or bundled dependencies inside the action
 - Dependencies that are not already on the default GitHub Actions runner image
 
 ## Funding

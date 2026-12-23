@@ -23,7 +23,7 @@ jobs:
           # Ubuntu runners ship with shellcheck preinstalled.
           shellcheck --version
           # -x follows sourced files (lib.sh).
-          shellcheck -x steps/*.sh
+          shellcheck -x steps/*.sh steps/handover/*.sh
 
   bats:
     runs-on: ubuntu-24.04
@@ -35,7 +35,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '24.11.0'
+      - name: Check handover verifier syntax
+        run: node --check steps/handover/*.mjs
       - name: Install bats-core
         run: sudo apt-get update && sudo apt-get install -y bats
       - name: Run bats smoke tests
