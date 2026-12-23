@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.12.0 (2026-12-23)
+
+### Features
+
+- add upload-only Forge npm handover workflow (`publish-forge-handover.yml`) and zero-dependency SLH-DSA-SHA2-128s handover verifier (`steps/handover/*`) (#19)
+
+### Security & Fixes
+
+- pin reusable workflow checkouts to `job.workflow_sha` with explicit SHA verification across `release.yml`, `auto-release.yml`, and `publish-forge-handover.yml` (#19)
+- pass `--registry` explicitly to `npm view` and `npm publish` in `steps/publish-npm.sh` and `steps/handover/publish-handover.sh` (#19)
+- enforce strict canonical JSON without duplicate keys and `now >= expires-at` expiry checks in `verify-handover.mjs` (#19)
+- update `self-release.yml` to tag and release merged commits on protected `main` without pushing directly to `refs/heads/main` (#19)
+
+
+
 ## 0.11.1 (2026-12-17)
 
 ### Bug Fixes
