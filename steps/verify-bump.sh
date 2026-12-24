@@ -16,6 +16,7 @@
 # Env:
 #   PACKAGE_JSON  - path to package.json (default: package.json)
 #   GIT_TAG       - current release tag (default: GITHUB_REF_NAME)
+#   COMMIT_PATHS  - passed through to parse-commits.sh
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source-path=SCRIPTDIR

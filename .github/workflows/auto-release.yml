@@ -76,6 +76,14 @@ on:
         description: Path to CHANGELOG.md
         type: string
         default: CHANGELOG.md
+      commit-paths:
+        description: |
+          Git pathspecs, one per line. When set, only commits that touch one
+          of them count towards the version bump and the changelog, so a
+          `feat:` that changes only a demo or a website does not release
+          the package. Empty (default) counts every commit.
+        type: string
+        default: ''
       dry-run:
         description: Determine version and changelog but do not commit, tag, or dispatch
         type: string
@@ -148,6 +156,7 @@ jobs:
         id: parse
         env:
           PACKAGE_JSON: ${{ inputs.package-json }}
+          COMMIT_PATHS: ${{ inputs.commit-paths }}
         run: $ACTION_SRC/steps/parse-commits.sh
 
       - name: Decide whether to release
