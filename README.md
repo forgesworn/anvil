@@ -330,7 +330,7 @@ no reproducibility check). Use the reusable workflow as the default.
 All inputs in the table below belong to `release.yml`. `auto-release.yml`
 only handles the parse-bump-tag-dispatch side; it accepts a small set
 of its own inputs (`release-branch`, `release-workflow`, `package-json`,
-`changelog-file`, `dry-run`) and otherwise stays out of release-time
+`changelog-file`, `commit-paths`, `dry-run`) and otherwise stays out of release-time
 configuration — that lives on `release.yml` because the `workflow_dispatch`
 bridge fires `release.yml` as the entry-point workflow.
 
@@ -343,6 +343,7 @@ bridge fires `release.yml` as the entry-point workflow.
 | `changelog-file` | `CHANGELOG.md` | Path to CHANGELOG |
 | `package-json` | `package.json` | Path to package.json. Its directory is where `npm pack` and `npm publish` run, so you can release a subpackage |
 | `audit-level` | `low` | `npm audit` severity floor |
+| `commit-paths` | *(empty)* | Git pathspecs, one per line. When set, only commits that touch one of them count towards the version bump and the changelog (`auto-release.yml`) or the bump check (`version-strategy: verify`). Use it where a repository also holds a demo or a website, so a `feat:` that changes only those does not release the package. Empty counts every commit |
 | `version-strategy` | `manual` | `release.yml` only. One of `manual`, `verify`. `manual` is the default: you bump, you tag, the action publishes. `verify` parses conventional commits and fails if your bump is smaller than what the commits imply. For fully automatic versioning, use the companion `auto-release.yml` workflow instead. |
 | `strict-action-pins` | `true` | If `true` (the default), **verify-action-pins** fails the release on any unpinned `uses:` reference in `.github/workflows`. Set to `false` for warn-only mode. `forgesworn/anvil` is exempt by name. |
 | `reproducibility-mode` | `strict` | Reusable workflow only. One of `strict`, `warn`, `off`. `strict` blocks the release if the two parallel builds produce different sha256s. `warn` logs the mismatch but publishes. `off` skips the second build entirely (v0.3 single-runner behaviour). The composite action silently ignores this input (it cannot run the two-build DAG; see "Advanced: composite action directly"). |

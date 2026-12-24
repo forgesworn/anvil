@@ -146,6 +146,15 @@ on:
         required: false
         type: string
         default: 'manual'
+      commit-paths:
+        description: |
+          Git pathspecs, one per line. When set, only commits that touch one
+          of them count towards the version bump and the changelog, so a
+          `feat:` that changes only a demo or a website does not release
+          the package. Empty (default) counts every commit.
+        required: false
+        type: string
+        default: ''
       reproducibility-mode:
         description: |
           Reproducible-build attestation mode. One of:
@@ -299,6 +308,8 @@ jobs:
 
       - name: Verify bump matches commit history
         if: ${{ inputs.version-strategy == 'verify' }}
+        env:
+          COMMIT_PATHS: ${{ inputs.commit-paths }}
         run: $ACTION_SRC/steps/verify-bump.sh
 
       - name: Run tests

@@ -7,6 +7,7 @@
 #   HEAD_REF      - ref to diff to (default: HEAD)
 #   CURRENT_VERSION - current version string (default: read from package.json)
 #   PACKAGE_JSON  - path to package.json (default: package.json)
+#   COMMIT_PATHS  - pathspecs, one per line; if set, only commits touching one count
 #
 # Outputs (written to stdout as key=value, and to $GITHUB_OUTPUT if set):
 #   bump          - "major", "minor", "patch", or "none"
@@ -42,6 +43,9 @@ else
   log "analysing commits since $last_tag"
   range="${last_tag}..${HEAD_REF:-HEAD}"
 fi
+
+paths=()
+while IFS= read -r p; do if [[ -n "$p" ]]; then paths+=("$p"); fi; done <<< "${COMMIT_PATHS:-}"
 
 # ---------------------------------------------------------------------------
 # Resolve current version
@@ -100,7 +104,7 @@ while IFS= read -r subject; do
     # Other types (docs, chore, ci, test, refactor, style, perf, build)
     # are intentionally ignored for version bump purposes.
   fi
-done < <(git log --format="%s" "$range")
+done < <(git log --format="%s" "$range" ${paths[@]+-- "${paths[@]}"})
 
 # ---------------------------------------------------------------------------
 # Check commit bodies for BREAKING CHANGE footer
@@ -116,7 +120,7 @@ while IFS= read -r -d '' body; do
       fi
     done <<< "$body"
   fi
-done < <(git log --format="%b%x00" "$range")
+done < <(git log --format="%b%x00" "$range" ${paths[@]+-- "${paths[@]}"})
 
 # ---------------------------------------------------------------------------
 # Determine bump

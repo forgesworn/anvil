@@ -40,6 +40,14 @@ commit_with_body() {
   git commit -q -m "$subject" -m "$body"
 }
 
+# Helper: commit a change to one path with a message (and optional body)
+commit_at() {
+  mkdir -p "$(dirname "$FIXTURE_DIR/$1")"
+  echo "$RANDOM$RANDOM" >> "$FIXTURE_DIR/$1"
+  git add -A
+  git commit -q -m "$2" ${3:+-m "$3"}
+}
+
 # ---------------------------------------------------------------------------
 # Bump detection
 # ---------------------------------------------------------------------------
@@ -332,4 +340,104 @@ commit_with_body() {
   source "$FIXTURE_DIR/out"
   [ "$bump" = "minor" ]
   [ "$next_version" = "0.4.0" ]
+}
+
+# ---------------------------------------------------------------------------
+# COMMIT_PATHS
+# ---------------------------------------------------------------------------
+
+@test "parse-commits: COMMIT_PATHS counts only commits touching the paths" {
+  commit_at demo/page.html "feat: add a demo page"
+  commit_at src/index.ts "fix: resolve crash"
+
+  PARSE_COMMITS_OUT="$FIXTURE_DIR/out" \
+    COMMIT_PATHS="src" \
+    run "$ACTION_ROOT/steps/parse-commits.sh"
+  [ "$status" -eq 0 ]
+
+  source "$FIXTURE_DIR/out"
+  [ "$bump" = "patch" ]
+  [ "$next_version" = "1.0.1" ]
+
+  local changelog
+  changelog="$(cat "$FIXTURE_DIR/out.changelog")"
+  [[ "$changelog" == *"resolve crash"* ]]
+  [[ "$changelog" != *"demo page"* ]]
+}
+
+@test "parse-commits: COMMIT_PATHS gives no bump when no commit touches the paths" {
+  commit_at demo/page.html "feat: add a demo page"
+  commit_at docs/guide.md "fix: correct the guide"
+
+  PARSE_COMMITS_OUT="$FIXTURE_DIR/out" \
+    COMMIT_PATHS="src" \
+    run "$ACTION_ROOT/steps/parse-commits.sh"
+  [ "$status" -eq 0 ]
+
+  source "$FIXTURE_DIR/out"
+  [ "$bump" = "none" ]
+  [ "$next_version" = "1.0.0" ]
+}
+
+@test "parse-commits: COMMIT_PATHS takes one pathspec per line, with blank lines and exclusions" {
+  commit_at src/index.ts "fix: resolve crash"
+  commit_at src/index.test.ts "feat: test more"
+  commit_at "bin/my cli.js" "feat: add a flag"
+  commit_at demo/page.html "feat!: rebuild the demo"
+
+  PARSE_COMMITS_OUT="$FIXTURE_DIR/out" \
+    COMMIT_PATHS=$'src\n\nbin/my cli.js\n:(exclude,glob)src/**/*.test.ts\n' \
+    run "$ACTION_ROOT/steps/parse-commits.sh"
+  [ "$status" -eq 0 ]
+
+  source "$FIXTURE_DIR/out"
+  [ "$bump" = "minor" ]
+
+  local changelog
+  changelog="$(cat "$FIXTURE_DIR/out.changelog")"
+  [[ "$changelog" == *"resolve crash"* ]]
+  [[ "$changelog" == *"add a flag"* ]]
+  [[ "$changelog" != *"test more"* ]]
+  [[ "$changelog" != *"rebuild the demo"* ]]
+}
+
+@test "parse-commits: COMMIT_PATHS ignores a BREAKING CHANGE footer outside the paths" {
+  commit_at demo/page.html "feat: new demo" "BREAKING CHANGE: the old demo is gone"
+  commit_at src/index.ts "fix: resolve crash"
+
+  PARSE_COMMITS_OUT="$FIXTURE_DIR/out" \
+    COMMIT_PATHS="src" \
+    run "$ACTION_ROOT/steps/parse-commits.sh"
+  [ "$status" -eq 0 ]
+
+  source "$FIXTURE_DIR/out"
+  [ "$bump" = "patch" ]
+}
+
+@test "parse-commits: COMMIT_PATHS counts a commit that touches the paths and others" {
+  mkdir -p "$FIXTURE_DIR/demo" "$FIXTURE_DIR/src"
+  echo one > "$FIXTURE_DIR/demo/page.html"
+  echo two > "$FIXTURE_DIR/src/index.ts"
+  git add -A
+  git commit -q -m "feat: add a widget and show it"
+
+  PARSE_COMMITS_OUT="$FIXTURE_DIR/out" \
+    COMMIT_PATHS="src" \
+    run "$ACTION_ROOT/steps/parse-commits.sh"
+  [ "$status" -eq 0 ]
+
+  source "$FIXTURE_DIR/out"
+  [ "$bump" = "minor" ]
+}
+
+@test "parse-commits: an empty COMMIT_PATHS counts every commit" {
+  commit_at demo/page.html "feat: add a demo page"
+
+  PARSE_COMMITS_OUT="$FIXTURE_DIR/out" \
+    COMMIT_PATHS="" \
+    run "$ACTION_ROOT/steps/parse-commits.sh"
+  [ "$status" -eq 0 ]
+
+  source "$FIXTURE_DIR/out"
+  [ "$bump" = "minor" ]
 }

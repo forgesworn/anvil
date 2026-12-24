@@ -186,3 +186,25 @@ commit_with_body() {
   [[ "$output" == *"bump is consistent"* ]]
   [[ "$output" != *"over-bump"* ]]
 }
+
+# ---------------------------------------------------------------------------
+# COMMIT_PATHS
+# ---------------------------------------------------------------------------
+
+@test "verify-bump: COMMIT_PATHS leaves out a feat that touches other paths" {
+  mkdir -p "$FIXTURE_DIR/demo" "$FIXTURE_DIR/src"
+  echo one > "$FIXTURE_DIR/demo/page.html"
+  git add -A
+  git commit -q -m "feat: add a demo page"
+  echo two > "$FIXTURE_DIR/src/index.ts"
+  git add -A
+  git commit -q -m "fix: resolve crash"
+  git tag v1.0.1
+
+  GIT_TAG="v1.0.1" run "$ACTION_ROOT/steps/verify-bump.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"under-bump"* ]]
+
+  GIT_TAG="v1.0.1" COMMIT_PATHS="src" run "$ACTION_ROOT/steps/verify-bump.sh"
+  [ "$status" -eq 0 ]
+}

@@ -69,6 +69,12 @@ inputs:
       {"postinstall": "node-gyp rebuild"}
     required: false
     default: '{}'
+  commit-paths:
+    description: |
+      Git pathspecs, one per line. When set, `verify` counts only commits
+      that touch one of them. Empty (default) counts every commit.
+    required: false
+    default: ''
   version-strategy:
     description: |
       How version bumps are validated. One of:
@@ -127,6 +133,7 @@ runs:
       env:
         PACKAGE_JSON: ${{ inputs.package-json }}
         GIT_TAG: ${{ github.event.release.tag_name }}
+        COMMIT_PATHS: ${{ inputs.commit-paths }}
       run: ${{ github.action_path }}/steps/verify-bump.sh
 
     - name: Run tests
