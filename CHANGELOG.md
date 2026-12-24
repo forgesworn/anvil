@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0 (2026-12-24)
+
+### Features
+
+- count only commits that touch given paths: the `commit-paths` input (`COMMIT_PATHS` for `parse-commits.sh`) limits the version bump, the changelog and the `verify` check to commits touching one of the listed git pathspecs, so a `feat:` that changes only a demo or a website no longer releases the package
+
+
+
 ## 0.12.0 (2026-12-23)
 
 ### Features
